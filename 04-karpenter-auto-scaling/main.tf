@@ -29,3 +29,15 @@ provider "aws" {
     external_id = var.assume_role.external_id
   }
 }
+
+provider "helm" {
+  kubernetes = {
+    host                   = local.eks_cluster_endpoint
+    cluster_ca_certificate = base64decode(local.eks_cluster_certificate)
+    exec = {
+      api_version = "client.authentication.k8s.io/v1beta1"
+      args        = ["eks", "get-token", "--cluster-name", local.eks_cluster_name]
+      command     = "aws"
+    }
+  }
+}
