@@ -13,6 +13,10 @@ output "eks_cluster_endpoint" {
 output "eks_cluster_node_group_name" {
   value = aws_eks_node_group.this.node_group_name
 }
+
+output "karpenter_node_role_name" {
+  value = aws_iam_role.eks_cluster_node_group.name
+}
 output "eks_cluster_certificate" {
   value = aws_eks_cluster.this.certificate_authority[0].data
 }

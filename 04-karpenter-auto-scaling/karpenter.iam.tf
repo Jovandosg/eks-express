@@ -70,10 +70,13 @@ resource "aws_iam_policy" "karpenter_controller" {
         Resource = "*"
       },
       {
-        Sid      = "PassNodeIAMRole"
-        Effect   = "Allow"
-        Action   = "iam:PassRole"
-        Resource = aws_iam_role.karpenter_node.arn
+        Sid    = "PassNodeIAMRole"
+        Effect = "Allow"
+        Action = "iam:PassRole"
+        Resource = [
+          aws_iam_role.karpenter_node.arn,
+          "arn:${local.partition}:iam::${local.account_id}:role/${local.karpenter_node_role_name}"
+        ]
       },
       {
         Sid      = "EKSClusterEndpointLookup"

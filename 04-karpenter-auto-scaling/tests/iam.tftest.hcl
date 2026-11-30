@@ -1,4 +1,16 @@
-mock_provider "aws" {}
+mock_provider "aws" {
+  mock_data "aws_caller_identity" {
+    defaults = {
+      account_id = "123456789012"
+    }
+  }
+
+  mock_data "aws_partition" {
+    defaults = {
+      partition = "aws"
+    }
+  }
+}
 
 variables {
   assume_role = {
@@ -19,26 +31,39 @@ override_data {
       Kubernetes_oidc_provider_arn = "arn:aws:iam::123456789012:oidc-provider/oidc.eks.us-east-1.amazonaws.com/id/test-cluster"
       Kubernetes_oidc_provider_url = "https://oidc.eks.us-east-1.amazonaws.com/id/test-cluster"
       Kubernetes_cluster_name      = "test-cluster"
+      karpenter_node_role_name     = "existing-node-group-role"
     }
   }
 }
 
 override_resource {
-  target = aws_iam_role.karpenter_node
+  target          = aws_iam_role.karpenter_node
+  override_during = plan
   values = {
     arn = "arn:aws:iam::123456789012:role/custom-node"
   }
 }
 
 override_resource {
-  target = aws_iam_policy.karpenter_controller
+  target          = aws_iam_policy.karpenter_controller
+  override_during = plan
   values = {
     arn = "arn:aws:iam::123456789012:policy/custom-controller-policy"
   }
 }
 
 run "separate_controller_and_node_roles" {
-  command = apply
+  command = plan
+
+  plan_options {
+    target = [
+      aws_iam_role_policy_attachment.karpenter_controller,
+      aws_iam_role_policy_attachment.karpenter_node_AmazonEKSWorkerNodePolicy,
+      aws_iam_role_policy_attachment.karpenter_node_AmazonEC2ContainerRegistryReadOnly,
+      aws_iam_role_policy_attachment.karpenter_node_AmazonEKS_CNI_Policy,
+      aws_iam_role_policy_attachment.karpenter_node_AmazonSSMManagedInstanceCore,
+    ]
+  }
 
   assert {
     condition = (
@@ -77,8 +102,11 @@ run "separate_controller_and_node_roles" {
     condition = one([
       for statement in jsondecode(aws_iam_policy.karpenter_controller.policy).Statement : statement.Resource
       if statement.Sid == "PassNodeIAMRole"
-    ]) == aws_iam_role.karpenter_node.arn
-    error_message = "The controller must be allowed to pass the configured node role."
+      ]) == [
+      aws_iam_role.karpenter_node.arn,
+      "arn:aws:iam::123456789012:role/existing-node-group-role",
+    ]
+    error_message = "The controller must be allowed to pass the dedicated node role and the cluster node group role."
   }
 
   assert {

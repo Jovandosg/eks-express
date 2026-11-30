@@ -1,4 +1,5 @@
 locals {
+  karpenter_node_role_name        = data.terraform_remote_state.cluster.outputs.karpenter_node_role_name
   eks_cluster_node_group_name = data.terraform_remote_state.cluster.outputs.eks_cluster_node_group_name
   eks_cluster_certificate    = data.terraform_remote_state.cluster.outputs.eks_cluster_certificate
   eks_cluster_endpoint       = data.terraform_remote_state.cluster.outputs.eks_cluster_endpoint
